@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.env
+*.egg
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# IDE
+.trae/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project data (generated at runtime)
+backend/data/raw/
+backend/data/cleaned/
+backend/data/output/
+
+# Playwright browsers (large binaries)
+.playwright/
+ms-playwright/
