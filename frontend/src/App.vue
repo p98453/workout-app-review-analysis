@@ -6,31 +6,47 @@
           <span class="logo-icon">&#9670;</span>
           <h1>Review Analyzer</h1>
         </div>
+        <div class="header-status">
+          <span v-if="healthChecked && llmConfigured" class="status-badge status-on">
+            &#9673; LLM 已配置
+          </span>
+          <span v-else-if="healthChecked" class="status-badge status-off">
+            &#9888; LLM 未配置
+          </span>
+          <button v-if="healthChecked" class="btn-config-toggle" @click="showConfigGuide = !showConfigGuide">
+            &#9881; {{ showConfigGuide ? '收起' : '配置' }}
+          </button>
+        </div>
         <p class="subtitle">App Store 用户评论智能分析平台</p>
       </div>
     </header>
 
-    <!-- Config Banner -->
+    <!-- Config Banner — 未配置时警告 -->
     <section class="config-banner" v-if="healthChecked && !llmConfigured">
-      <div class="config-card">
+      <div class="config-card config-warning">
         <div class="config-left">
-          <span class="config-icon">&#9881;</span>
+          <span class="config-icon">&#9888;</span>
           <div>
-            <strong>LLM 未配置 — 规则模板模式</strong>
-            <p>PRD 和测试用例将使用规则模板生成。配置 LLM 可获更智能的分析结果。</p>
+            <strong>LLM 未配置 — 当前使用规则模板模式</strong>
+            <p>PRD 和测试用例将以规则模板生成。配置 LLM 可获更精准的 AI 驱动分析。</p>
           </div>
         </div>
         <div class="config-right">
-          <button class="btn-guide" @click="showConfigGuide = !showConfigGuide">
-            {{ showConfigGuide ? '收起指南' : '查看配置指南' }}
-          </button>
           <button class="btn-offline-mode" @click="runOfflineAnalysis" :disabled="store.isRunning">
             &#9889; 离线演示
           </button>
         </div>
       </div>
-      <div class="config-guide" v-if="showConfigGuide">
-        <div class="guide-header">&#128218; 配置 LLM 步骤</div>
+    </section>
+
+    <!-- Config Guide — 可展开 -->
+    <section class="config-banner" v-if="healthChecked && showConfigGuide">
+      <div class="config-guide">
+        <div class="guide-header">
+          &#128218; LLM 配置指南
+          <span class="guide-status" v-if="llmConfigured">（当前：已配置 &#10003;）</span>
+          <span class="guide-status guide-status-warn" v-else>（当前：未配置）</span>
+        </div>
         <div class="guide-steps">
           <div class="guide-step">
             <span class="step-num">1</span>
@@ -42,8 +58,10 @@
           <div class="guide-step">
             <span class="step-num">2</span>
             <div>
-              <strong>编辑 .env 填入 API Key</strong>
+              <strong>编辑 backend/.env 填入 API Key</strong>
+              <code>LLM_API_URL=https://api.openai.com/v1/chat/completions</code>
               <code>LLM_API_KEY=sk-your-api-key-here</code>
+              <code>LLM_MODEL=gpt-4o-mini</code>
             </div>
           </div>
           <div class="guide-step">
@@ -54,7 +72,17 @@
             </div>
           </div>
         </div>
-        <p class="guide-note">支持 OpenAI / SiliconFlow / DeepSeek 等兼容 <code>/v1/chat/completions</code> 的 API 接口。不配置也可正常使用，系统自动降级为规则模板。</p>
+        <div class="guide-providers">
+          <strong>支持的 LLM 提供商：</strong>
+          <div class="provider-tags">
+            <span class="provider-tag">OpenAI</span>
+            <span class="provider-tag">SiliconFlow</span>
+            <span class="provider-tag">DeepSeek</span>
+            <span class="provider-tag">火山引擎</span>
+            <span class="provider-tag">其他兼容 /v1/chat/completions 接口</span>
+          </div>
+        </div>
+        <p class="guide-note">不配置 LLM 也可正常使用 — 系统会自动降级为规则模板模式，并优先使用 <code>cache/sample_reviews.json</code> 缓存数据。</p>
       </div>
     </section>
 
@@ -669,6 +697,11 @@ body {
   max-width: 1100px;
   margin: 0 auto;
   padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .logo {
   display: flex;
@@ -690,7 +723,44 @@ body {
   color: var(--text-secondary);
   font-size: 14px;
   margin-top: 4px;
-  margin-left: 40px;
+  width: 100%;
+}
+
+/* ===== Header Status ===== */
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-badge {
+  font-family: var(--font-display);
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+.status-on {
+  background: var(--accent-emerald-dim);
+  color: var(--accent-emerald);
+}
+.status-off {
+  background: var(--accent-amber-dim);
+  color: var(--accent-amber);
+}
+.btn-config-toggle {
+  background: var(--bg-slate-light);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 4px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-config-toggle:hover {
+  background: var(--border-subtle);
+  color: var(--text-primary);
 }
 
 /* ===== Config Banner ===== */
@@ -704,12 +774,14 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  background: linear-gradient(135deg, var(--accent-amber-dim), rgba(245, 158, 11, 0.08));
-  border: 1px solid rgba(245, 158, 11, 0.25);
   border-radius: var(--radius-md);
   padding: 16px 24px;
   margin-top: 20px;
   flex-wrap: wrap;
+}
+.config-warning {
+  background: linear-gradient(135deg, var(--accent-amber-dim), rgba(245, 158, 11, 0.08));
+  border: 1px solid rgba(245, 158, 11, 0.25);
 }
 .config-left {
   display: flex;
@@ -738,21 +810,6 @@ body {
   display: flex;
   gap: 8px;
   flex-shrink: 0;
-}
-.btn-guide {
-  background: rgba(245, 158, 11, 0.15);
-  color: var(--accent-amber);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  border-radius: var(--radius-sm);
-  padding: 8px 16px;
-  font-family: var(--font-body);
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-.btn-guide:hover {
-  background: rgba(245, 158, 11, 0.25);
 }
 .btn-offline-mode {
   background: var(--accent-emerald);
@@ -842,6 +899,35 @@ body {
   padding: 1px 6px;
   border-radius: 3px;
   color: var(--text-secondary);
+}
+.guide-status {
+  font-size: 12px;
+  color: var(--accent-emerald);
+  margin-left: 6px;
+}
+.guide-status-warn {
+  color: var(--accent-amber);
+}
+.guide-providers {
+  margin-bottom: 12px;
+}
+.guide-providers strong {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.provider-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.provider-tag {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--accent-blue-dim);
+  color: var(--accent-blue);
+  font-family: var(--font-display);
 }
 
 /* ===== Main ===== */
