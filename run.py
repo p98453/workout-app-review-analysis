@@ -13,8 +13,34 @@
 import subprocess
 import sys
 import os
+import shutil
 import time
 from pathlib import Path
+
+
+def _find_npm() -> str:
+    """自动查找 npm 可执行文件路径"""
+    # 1. 先尝试 PATH 中的 npm
+    npm = shutil.which("npm")
+    if npm:
+        return npm
+    # 2. 常见 Node.js 安装路径
+    candidates = [
+        r"D:\vscode\node\npm.cmd",
+        r"D:\nodejs\npm.cmd",
+        r"C:\Program Files\nodejs\npm.cmd",
+        r"C:\Program Files (x86)\nodejs\npm.cmd",
+    ]
+    for p in candidates:
+        if Path(p).exists():
+            return p
+    # 3. 从 node 路径推断
+    node = shutil.which("node")
+    if node:
+        npm_path = Path(node).parent / "npm.cmd"
+        if npm_path.exists():
+            return str(npm_path)
+    return "npm"  # 兜底
 
 
 def main():
@@ -23,6 +49,7 @@ def main():
     run_backend = not args or "--all" in args or "--backend" in args
 
     root = Path(__file__).parent
+    npm = _find_npm()
 
     processes = []
 
@@ -39,12 +66,12 @@ def main():
     if run_frontend:
         frontend_dir = root / "frontend"
         if not (frontend_dir / "node_modules").exists():
-            print("[Frontend] 安装依赖...")
-            subprocess.run(["npm", "install"], cwd=str(frontend_dir), check=True)
+            print(f"[Frontend] 安装依赖 (npm: {npm})...")
+            subprocess.run([npm, "install"], cwd=str(frontend_dir), check=True)
 
-        print("[Frontend] 启动 Vite 开发服务器 (端口 5173)...")
+        print(f"[Frontend] 启动 Vite 开发服务器 (端口 5173)...")
         p = subprocess.Popen(
-            ["npm", "run", "dev"],
+            [npm, "run", "dev"],
             cwd=str(frontend_dir),
         )
         processes.append(("Frontend", p))

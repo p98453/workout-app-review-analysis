@@ -4,7 +4,7 @@
       <div class="header-inner">
         <div class="logo">
           <span class="logo-icon">&#9670;</span>
-          <h1>Review Analyzer</h1>
+          <h1>ReviewWise Agent v2.0</h1>
         </div>
         <div class="header-status">
           <span v-if="healthChecked && llmConfigured" class="status-badge status-on">
@@ -17,11 +17,11 @@
             &#9881; {{ showConfigGuide ? '收起' : '配置' }}
           </button>
         </div>
-        <p class="subtitle">App Store 用户评论智能分析平台</p>
+        <p class="subtitle">基于业务需求的智能评论分析系统 — 5链路架构</p>
       </div>
     </header>
 
-    <!-- Config Banner — 未配置时警告 -->
+    <!-- Config Banner -->
     <section class="config-banner" v-if="healthChecked && !llmConfigured">
       <div class="config-card config-warning">
         <div class="config-left">
@@ -39,7 +39,7 @@
       </div>
     </section>
 
-    <!-- Config Guide — 可展开 -->
+    <!-- Config Guide -->
     <section class="config-banner" v-if="healthChecked && showConfigGuide">
       <div class="config-guide">
         <div class="guide-header">
@@ -96,7 +96,7 @@
               <input
                 v-model="appUrl"
                 type="text"
-                placeholder="输入 App Store 链接..."
+                placeholder="输入 App Store 链接 (CN区)..."
                 class="url-input"
                 :disabled="store.isRunning"
                 @keyup.enter="startAnalysis"
@@ -113,7 +113,7 @@
             </button>
           </div>
           <p class="input-hint">
-            支持链接格式：apps.apple.com/{country}/app/{name}/id{app_id}
+            目标: CN App Store | 支持链接格式：apps.apple.com/cn/app/{name}/id{app_id}
           </p>
         </div>
       </section>
@@ -122,24 +122,24 @@
       <section class="pipeline-section">
         <div class="pipeline">
           <div
-            v-for="(stage, idx) in store.stages"
-            :key="stage.key"
+            v-for="(chain, idx) in store.chains"
+            :key="chain.key"
             class="pipeline-node"
-            :class="[stage.status, { first: idx === 0, last: idx === store.stages.length - 1 }]"
+            :class="[chain.status, { first: idx === 0, last: idx === store.chains.length - 1 }]"
           >
             <div class="node-connector" v-if="idx > 0"></div>
             <div class="node-circle">
-              <span class="node-icon" v-html="getIcon(stage)"></span>
-              <span class="node-check" v-if="stage.status === 'completed'">&#10003;</span>
-              <span class="node-spin" v-if="stage.status === 'running'"></span>
+              <span class="node-icon" v-html="getIcon(chain)"></span>
+              <span class="node-check" v-if="chain.status === 'completed'">&#10003;</span>
+              <span class="node-spin" v-if="chain.status === 'running'"></span>
             </div>
             <div class="node-info">
-              <span class="node-name">{{ stage.name }}</span>
-              <span class="node-status-text">{{ getStatusText(stage) }}</span>
+              <span class="node-name">{{ chain.name }}</span>
+              <span class="node-status-text">{{ getStatusText(chain) }}</span>
             </div>
-            <div class="node-progress" v-if="stage.status === 'running'">
+            <div class="node-progress" v-if="chain.status === 'running'">
               <div class="progress-bar">
-                <div class="progress-fill" :style="{ width: stage.percent + '%' }"></div>
+                <div class="progress-fill" :style="{ width: chain.percent + '%' }"></div>
               </div>
             </div>
           </div>
@@ -175,51 +175,63 @@
         <div class="tab-content">
           <!-- Progress Tab -->
           <div v-if="store.activeTab === 'progress'" class="progress-detail">
-            <div v-for="stage in store.stages" :key="stage.key" class="stage-detail-card">
+            <div v-for="chain in store.chains" :key="chain.key" class="stage-detail-card">
               <div class="stage-detail-header">
-                <span class="stage-dot" :class="stage.status"></span>
-                <strong>{{ stage.name }}</strong>
-                <span class="stage-status-badge" :class="stage.status">{{ getStatusText(stage) }}</span>
+                <span class="stage-dot" :class="chain.status"></span>
+                <strong>{{ chain.name }}</strong>
+                <span class="stage-status-badge" :class="chain.status">{{ getStatusText(chain) }}</span>
               </div>
-              <p class="stage-message" v-if="stage.message">{{ stage.message }}</p>
+              <p class="stage-message" v-if="chain.message">{{ chain.message }}</p>
             </div>
           </div>
 
-          <!-- Raw Data Tab -->
-          <div v-if="store.activeTab === 'raw'" class="data-view">
+          <!-- Chain 1: Collect -->
+          <div v-if="store.activeTab === 'collect'" class="data-view">
             <div class="data-header">
-              <h3>原始评论数据</h3>
-              <span class="data-count" v-if="store.stageResults.collect">
-                {{ store.stageResults.collect.total_reviews }} 条
+              <h3>链路1: 数据采集与验证</h3>
+              <span class="data-count" v-if="store.chainResults.collect">
+                {{ store.chainResults.collect.total_reviews }} 条
               </span>
             </div>
-            <div class="data-meta" v-if="store.stageResults.collect?.metadata">
+            <div class="data-meta" v-if="store.chainResults.collect?.metadata">
               <div class="meta-item">
                 <span class="meta-label">App</span>
-                <span class="meta-value">{{ store.stageResults.collect.metadata.app_name }}</span>
+                <span class="meta-value">{{ store.chainResults.collect.metadata.app_name }}</span>
               </div>
               <div class="meta-item">
                 <span class="meta-label">评分</span>
-                <span class="meta-value">{{ store.stageResults.collect.metadata.average_rating }} / 5</span>
+                <span class="meta-value">{{ store.chainResults.collect.metadata.average_rating }} / 5</span>
               </div>
               <div class="meta-item">
                 <span class="meta-label">版本</span>
-                <span class="meta-value">{{ store.stageResults.collect.metadata.current_version }}</span>
+                <span class="meta-value">{{ store.chainResults.collect.metadata.current_version }}</span>
               </div>
             </div>
-            <div class="table-wrapper" v-if="store.stageResults.collect?.sample_reviews">
+            <!-- Health Report -->
+            <div class="health-card" v-if="store.chainResults.collect?.health_report">
+              <div class="health-header">
+                <strong>数据健康度报告</strong>
+                <span class="health-status" :class="store.chainResults.collect.health_report.status">
+                  {{ healthStatusLabel(store.chainResults.collect.health_report.status) }}
+                </span>
+              </div>
+              <div class="health-stats">
+                <span>新鲜度: {{ (store.chainResults.collect.health_report.fresh_ratio * 100).toFixed(0) }}%</span>
+                <span>负面率: {{ (store.chainResults.collect.health_report.negative_ratio * 100).toFixed(0) }}%</span>
+              </div>
+              <div v-if="store.chainResults.collect.health_report.issues?.length" class="health-issues">
+                <div v-for="issue in store.chainResults.collect.health_report.issues" :key="issue.type" class="health-issue">
+                  &#9888; {{ issue.message }}
+                </div>
+              </div>
+            </div>
+            <div class="table-wrapper" v-if="store.chainResults.collect?.sample_reviews">
               <table>
                 <thead>
-                  <tr>
-                    <th>评分</th>
-                    <th>标题</th>
-                    <th>作者</th>
-                    <th>日期</th>
-                    <th>内容</th>
-                  </tr>
+                  <tr><th>评分</th><th>标题</th><th>作者</th><th>日期</th><th>内容</th></tr>
                 </thead>
                 <tbody>
-                  <tr v-for="r in store.stageResults.collect.sample_reviews" :key="r.review_id">
+                  <tr v-for="r in store.chainResults.collect.sample_reviews" :key="r.review_id">
                     <td><span class="rating-badge" :class="'r' + r.rating">{{ r.rating }}★</span></td>
                     <td class="td-title">{{ r.title }}</td>
                     <td>{{ r.author }}</td>
@@ -231,64 +243,24 @@
             </div>
           </div>
 
-          <!-- Cleaned Tab -->
-          <div v-if="store.activeTab === 'cleaned'" class="data-view">
+          <!-- Chain 2: Cognition -->
+          <div v-if="store.activeTab === 'cognition'" class="data-view">
             <div class="data-header">
-              <h3>清洗后数据</h3>
-              <span class="data-count" v-if="store.stageResults.clean">
-                {{ store.stageResults.clean.total_cleaned }} 条
+              <h3>链路2: 认知提取与聚类</h3>
+              <span class="data-count" v-if="store.chainResults.cognition">
+                {{ store.chainResults.cognition.total_classified }} 条
               </span>
             </div>
-            <div class="table-wrapper" v-if="store.stageResults.clean?.sample_cleaned">
+            <div class="table-wrapper" v-if="store.chainResults.cognition?.sample_classified">
               <table>
                 <thead>
-                  <tr>
-                    <th>评分</th>
-                    <th>标题</th>
-                    <th>作者</th>
-                    <th>语言</th>
-                    <th>内容</th>
-                  </tr>
+                  <tr><th>评分</th><th>情感</th><th>问题类型</th><th>紧急度</th><th>内容</th></tr>
                 </thead>
                 <tbody>
-                  <tr v-for="r in store.stageResults.clean.sample_cleaned" :key="r.review_id">
-                    <td><span class="rating-badge" :class="'r' + r.rating">{{ r.rating }}★</span></td>
-                    <td class="td-title">{{ r.title }}</td>
-                    <td>{{ r.author }}</td>
-                    <td><span class="lang-badge">{{ r.language }}</span></td>
-                    <td class="td-content">{{ truncate(r.content, 100) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Classified Tab -->
-          <div v-if="store.activeTab === 'classified'" class="data-view">
-            <div class="data-header">
-              <h3>分类结果</h3>
-              <span class="data-count" v-if="store.stageResults.classify">
-                {{ store.stageResults.classify.total_classified }} 条
-              </span>
-            </div>
-            <div class="table-wrapper" v-if="store.stageResults.classify?.sample_classified">
-              <table>
-                <thead>
-                  <tr>
-                    <th>评分</th>
-                    <th>情感</th>
-                    <th>问题类型</th>
-                    <th>紧急度</th>
-                    <th>内容</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="r in store.stageResults.classify.sample_classified" :key="r.review_id">
+                  <tr v-for="r in store.chainResults.cognition.sample_classified" :key="r.review_id">
                     <td><span class="rating-badge" :class="'r' + r.rating">{{ r.rating }}★</span></td>
                     <td><span class="sentiment-badge" :class="r.sentiment">{{ sentimentLabel(r.sentiment) }}</span></td>
-                    <td>
-                      <span v-for="t in r.issue_types" :key="t" class="issue-tag">{{ issueLabel(t) }}</span>
-                    </td>
+                    <td><span v-for="t in r.issue_types" :key="t" class="issue-tag">{{ issueLabel(t) }}</span></td>
                     <td><span class="urgency-badge" :class="r.urgency">{{ urgencyLabel(r.urgency) }}</span></td>
                     <td class="td-content">{{ truncate(r.content, 80) }}</td>
                   </tr>
@@ -297,134 +269,118 @@
             </div>
           </div>
 
-          <!-- Analysis Tab -->
-          <div v-if="store.activeTab === 'analysis'" class="data-view">
-            <div class="data-header">
-              <h3>分析报告</h3>
-            </div>
-            <div class="summary-grid" v-if="store.stageResults.analyze?.summary">
+          <!-- Chain 3: Strategy -->
+          <div v-if="store.activeTab === 'strategy'" class="data-view">
+            <div class="data-header"><h3>链路3: 战略博弈与规划</h3></div>
+            <div class="summary-grid" v-if="store.chainResults.strategy?.summary">
               <div class="summary-card">
-                <span class="summary-value">{{ store.stageResults.analyze.summary.total_reviews }}</span>
+                <span class="summary-value">{{ store.chainResults.strategy.summary.total_reviews }}</span>
                 <span class="summary-label">分析评论数</span>
               </div>
               <div class="summary-card">
-                <span class="summary-value">{{ store.stageResults.analyze.summary.average_rating }}</span>
+                <span class="summary-value">{{ store.chainResults.strategy.summary.average_rating }}</span>
                 <span class="summary-label">平均评分</span>
               </div>
               <div class="summary-card">
-                <span class="summary-value">{{ store.stageResults.analyze.problems?.length || 0 }}</span>
+                <span class="summary-value">{{ store.chainResults.strategy.problems?.length || 0 }}</span>
                 <span class="summary-label">识别问题领域</span>
               </div>
             </div>
-            <div class="problems-list" v-if="store.stageResults.analyze?.problems">
-              <div
-                v-for="p in store.stageResults.analyze.problems"
-                :key="p.issue_type"
-                class="problem-card"
-              >
+            <div class="problems-list" v-if="store.chainResults.strategy?.problems">
+              <div v-for="p in store.chainResults.strategy.problems" :key="p.issue_type" class="problem-card">
                 <div class="problem-header">
                   <h4>{{ p.title }}</h4>
-                  <span class="severity-badge" :class="severityClass(p.severity)">
-                    严重度 {{ (p.severity * 100).toFixed(0) }}%
-                  </span>
+                  <span class="severity-badge" :class="severityClass(p.severity)">严重度 {{ (p.severity * 100).toFixed(0) }}%</span>
                 </div>
                 <p class="problem-desc">{{ p.description }}</p>
                 <div class="problem-stats">
-                  <span>{{ p.count }} 条评论</span>
-                  <span>{{ p.percentage }}%</span>
-                  <span>均分 {{ p.avg_rating }}</span>
+                  <span>{{ p.count }} 条评论</span><span>{{ p.percentage }}%</span><span>均分 {{ p.avg_rating }}</span>
                 </div>
                 <div class="source-reviews" v-if="p.source_reviews?.length">
                   <span class="source-label">来源评论:</span>
                   <div v-for="sr in p.source_reviews.slice(0, 2)" :key="sr.review_id" class="source-item">
-                    <span class="source-rating">[{{ sr.rating }}★]</span>
-                    {{ truncate(sr.content, 120) }}
+                    <span class="source-rating">[{{ sr.rating }}★]</span> {{ truncate(sr.content, 120) }}
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- PRD Tab -->
-          <div v-if="store.activeTab === 'prd'" class="data-view">
+          <!-- Chain 4: Delivery (PRD + TestCases) -->
+          <div v-if="store.activeTab === 'delivery'" class="data-view">
             <div class="data-header">
-              <h3>{{ store.stageResults.prd?.prd_title || '产品需求文档' }}</h3>
+              <h3>链路4: PRD与用例生成</h3>
             </div>
-            <p class="prd-overview" v-if="store.stageResults.prd?.overview">
-              {{ store.stageResults.prd.overview }}
-            </p>
-            <div class="version-plan" v-if="store.stageResults.prd?.version_plan">
-              <h4>版本发布计划</h4>
-              <div v-for="vp in store.stageResults.prd.version_plan" :key="vp.version" class="version-card">
-                <span class="version-tag">{{ vp.version }}</span>
-                <span>{{ vp.timeline }}</span>
-                <div class="version-reqs">
-                  <span v-for="rid in vp.requirements" :key="rid" class="req-tag">{{ rid }}</span>
+            <!-- PRD -->
+            <div v-if="store.chainResults.delivery?.prd">
+              <h4 style="margin-bottom:12px">{{ store.chainResults.delivery.prd.prd_title || '产品需求文档' }}</h4>
+              <p class="prd-overview" v-if="store.chainResults.delivery.prd.overview">{{ store.chainResults.delivery.prd.overview }}</p>
+              <div class="version-plan" v-if="store.chainResults.delivery.prd.version_plan">
+                <h4>版本发布计划</h4>
+                <div v-for="vp in store.chainResults.delivery.prd.version_plan" :key="vp.version" class="version-card">
+                  <span class="version-tag">{{ vp.version }}</span>
+                  <span>{{ vp.timeline }}</span>
+                  <div class="version-reqs"><span v-for="rid in vp.requirements" :key="rid" class="req-tag">{{ rid }}</span></div>
+                </div>
+              </div>
+              <div class="req-list" v-if="store.chainResults.delivery.prd.requirements">
+                <h4>需求列表</h4>
+                <div v-for="req in store.chainResults.delivery.prd.requirements" :key="req.id" class="req-card">
+                  <div class="req-header">
+                    <span class="req-id">{{ req.id }}</span>
+                    <span class="priority-badge" :class="req.priority">{{ req.priority }}</span>
+                    <span class="category-badge">{{ req.category }}</span>
+                  </div>
+                  <h5>{{ req.title }}</h5>
+                  <p>{{ req.description }}</p>
+                  <div class="req-source" v-if="req.source_reviews?.length">
+                    <span class="source-label">来源评论:</span>
+                    <div v-for="sr in req.source_reviews.slice(0, 2)" :key="sr.review_id" class="source-item">
+                      [{{ sr.review_id }}] {{ sr.author }}: {{ truncate(sr.content_summary, 100) }}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="req-list" v-if="store.stageResults.prd?.requirements">
-              <h4>需求列表</h4>
-              <div v-for="req in store.stageResults.prd.requirements" :key="req.id" class="req-card">
-                <div class="req-header">
-                  <span class="req-id">{{ req.id }}</span>
-                  <span class="priority-badge" :class="req.priority">{{ req.priority }}</span>
-                  <span class="category-badge">{{ req.category }}</span>
-                </div>
-                <h5>{{ req.title }}</h5>
-                <p>{{ req.description }}</p>
-                <div class="req-source" v-if="req.source_reviews?.length">
-                  <span class="source-label">来源评论:</span>
-                  <div v-for="sr in req.source_reviews.slice(0, 2)" :key="sr.review_id" class="source-item">
-                    [{{ sr.review_id }}] {{ sr.author }}: {{ truncate(sr.content_summary, 100) }}
+            <!-- Test Cases -->
+            <div v-if="store.chainResults.delivery?.testcases" style="margin-top:24px">
+              <h4>测试用例 ({{ store.chainResults.delivery.testcases.total_testcases || store.chainResults.delivery.testcases.testcases?.length }} 条)</h4>
+              <div class="tc-list" v-if="store.chainResults.delivery.testcases.testcases">
+                <div v-for="tc in store.chainResults.delivery.testcases.testcases.slice(0, 6)" :key="tc.id" class="tc-card">
+                  <div class="tc-header">
+                    <span class="tc-id">{{ tc.id }}</span>
+                    <span class="priority-badge" :class="tc.priority">{{ tc.priority }}</span>
+                    <span class="req-tag">{{ tc.req_id }}</span>
                   </div>
-                </div>
-                <div class="req-acceptance" v-if="req.acceptance_criteria?.length">
-                  <span class="source-label">验收标准:</span>
-                  <ul>
-                    <li v-for="ac in req.acceptance_criteria" :key="ac">{{ ac }}</li>
-                  </ul>
+                  <h5>{{ tc.title }}</h5>
+                  <div class="tc-detail">
+                    <div class="tc-section"><strong>前置条件:</strong> {{ tc.precondition }}</div>
+                    <div class="tc-section"><strong>预期结果:</strong> {{ tc.expected_result }}</div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Test Cases Tab -->
-          <div v-if="store.activeTab === 'testcase'" class="data-view">
+          <!-- Chain 5: Validation -->
+          <div v-if="store.activeTab === 'validate'" class="data-view">
             <div class="data-header">
-              <h3>测试用例</h3>
-              <span class="data-count" v-if="store.stageResults.testcase">
-                {{ store.stageResults.testcase.total_testcases || store.stageResults.testcase.testcases?.length }} 条
+              <h3>链路5: 反思与溯源校验</h3>
+              <span class="data-count" :class="store.chainResults.validate?.passed ? 'status-on' : 'status-off'">
+                {{ store.chainResults.validate?.passed ? '✓ 通过' : '✗ 未通过' }}
               </span>
             </div>
-            <div class="tc-list" v-if="store.stageResults.testcase?.testcases">
-              <div v-for="tc in store.stageResults.testcase.testcases" :key="tc.id" class="tc-card">
-                <div class="tc-header">
-                  <span class="tc-id">{{ tc.id }}</span>
-                  <span class="priority-badge" :class="tc.priority">{{ tc.priority }}</span>
-                  <span class="req-tag">{{ tc.req_id }}</span>
+            <div v-if="store.chainResults.validate?.checks" class="checks-list">
+              <div v-for="check in store.chainResults.validate.checks" :key="check.name" class="check-card" :class="{ passed: check.passed, failed: !check.passed }">
+                <div class="check-header">
+                  <span class="check-icon">{{ check.passed ? '✓' : '✗' }}</span>
+                  <strong>{{ check.name }}</strong>
                 </div>
-                <h5>{{ tc.title }}</h5>
-                <div class="tc-detail">
-                  <div class="tc-section">
-                    <strong>前置条件:</strong> {{ tc.precondition }}
-                  </div>
-                  <div class="tc-section">
-                    <strong>测试步骤:</strong>
-                    <ol>
-                      <li v-for="step in tc.steps" :key="step">{{ step }}</li>
-                    </ol>
-                  </div>
-                  <div class="tc-section">
-                    <strong>预期结果:</strong> {{ tc.expected_result }}
-                  </div>
+                <div class="check-detail">
+                  <span>目标: {{ check.target }}</span>
+                  <span>实际: {{ check.actual }}</span>
                 </div>
-                <div class="tc-source" v-if="tc.source_reviews?.length">
-                  <span class="source-label">来源评论:</span>
-                  <div v-for="sr in tc.source_reviews" :key="sr.review_id" class="source-item">
-                    [{{ sr.review_id }}] {{ truncate(sr.content, 100) }}
-                  </div>
-                </div>
+                <p class="check-desc">{{ check.detail }}</p>
               </div>
             </div>
           </div>
@@ -434,7 +390,7 @@
       <!-- Final Summary -->
       <section class="summary-section" v-if="store.finalSummary">
         <div class="final-card">
-          <h3>&#10003; 分析完成</h3>
+          <h3>&#10003; 分析完成 (v2.0)</h3>
           <div class="final-stats">
             <div class="final-stat">
               <span class="final-value">{{ store.finalSummary.total_reviews }}</span>
@@ -458,7 +414,7 @@
     </main>
 
     <footer class="footer">
-      <p>数据来源: Apple iTunes RSS Feed API | 仅包含有文字内容的评论</p>
+      <p>数据来源: CN App Store (Playwright + iTunes RSS Feed) | 仅包含有文字内容的评论 | v2.0 五链路架构</p>
     </footer>
   </div>
 </template>
@@ -468,9 +424,8 @@ import { ref, computed, onMounted } from 'vue'
 import { usePipelineStore } from './stores/pipeline.js'
 
 const store = usePipelineStore()
-const appUrl = ref('https://apps.apple.com/us/app/workout-for-women-home-gym/id839285684')
+const appUrl = ref('https://apps.apple.com/cn/app/workout-for-women-home-gym/id839285684')
 
-// ── LLM 配置状态 ──
 const llmConfigured = ref(false)
 const healthChecked = ref(false)
 const showConfigGuide = ref(false)
@@ -481,46 +436,38 @@ onMounted(async () => {
     const data = await resp.json()
     llmConfigured.value = data.llm_configured
   } catch {
-    // 后端未启动，不做处理
+    // 后端未启动
   }
   healthChecked.value = true
 })
 
 const hasResults = computed(() => {
-  return Object.keys(store.stageResults).length > 0 || store.finalSummary
+  return Object.keys(store.chainResults).length > 0 || store.finalSummary
 })
 
 const tabs = computed(() => {
   const result = [{ key: 'progress', label: '进度' }]
-  if (store.stageResults.collect) result.push({ key: 'raw', label: '原始数据' })
-  if (store.stageResults.clean) result.push({ key: 'cleaned', label: '清洗后' })
-  if (store.stageResults.classify) result.push({ key: 'classified', label: '分类结果' })
-  if (store.stageResults.analyze) result.push({ key: 'analysis', label: '分析报告' })
-  if (store.stageResults.prd) result.push({ key: 'prd', label: 'PRD' })
-  if (store.stageResults.testcase) result.push({ key: 'testcase', label: '测试用例' })
+  if (store.chainResults.collect) result.push({ key: 'collect', label: '链路1: 采集' })
+  if (store.chainResults.cognition) result.push({ key: 'cognition', label: '链路2: 认知' })
+  if (store.chainResults.strategy) result.push({ key: 'strategy', label: '链路3: 战略' })
+  if (store.chainResults.delivery) result.push({ key: 'delivery', label: '链路4: 交付' })
+  if (store.chainResults.validate) result.push({ key: 'validate', label: '链路5: 校验' })
   return result
 })
 
-function getIcon(stage) {
-  const icons = {
-    download: '&#8595;', filter: '&#9776;', tag: '#',
-    chart: '&#9783;', doc: '&#9633;', check: '&#10003;',
-  }
-  return icons[stage.icon] || '&#9679;'
+function getIcon(chain) {
+  const icons = { download: '&#8595;', filter: '&#9776;', chart: '&#9783;', doc: '&#9633;', check: '&#10003;' }
+  return icons[chain.icon] || '&#9679;'
 }
 
-function getStatusText(stage) {
-  const map = {
-    pending: '等待中', running: '进行中', completed: '已完成', error: '出错',
-  }
-  return map[stage.status] || ''
+function getStatusText(chain) {
+  const map = { pending: '等待中', running: '进行中', completed: '已完成', error: '出错' }
+  return map[chain.status] || ''
 }
 
 function formatDate(dateStr) {
   if (!dateStr) return ''
-  try {
-    return new Date(dateStr).toLocaleDateString('zh-CN')
-  } catch { return dateStr.slice(0, 10) }
+  try { return new Date(dateStr).toLocaleDateString('zh-CN') } catch { return dateStr.slice(0, 10) }
 }
 
 function truncate(text, len) {
@@ -534,9 +481,8 @@ function sentimentLabel(s) {
 
 function issueLabel(t) {
   const map = {
-    pricing_complaint: '付费问题', content_issue: '内容问题',
-    feature_request: '功能建议', language_issue: '语言问题',
-    ux_issue: '体验问题', video_guide_request: '缺少视频',
+    pricing_complaint: '付费问题', content_issue: '内容问题', feature_request: '功能建议',
+    language_issue: '语言问题', ux_issue: '体验问题', video_guide_request: '缺少视频',
     subscription_issue: '订阅问题', praise: '好评', other: '其他',
   }
   return map[t] || t
@@ -552,21 +498,19 @@ function severityClass(sev) {
   return 'low'
 }
 
+function healthStatusLabel(s) {
+  return { good: '良好', warning: '警告', poor: '不佳' }[s] || s
+}
+
 async function runOfflineAnalysis() {
-  // 离线模式：使用缓存数据运行完整分析流水线
   if (store.isRunning) return
   store.reset()
   store.isRunning = true
-
   try {
-    const response = await fetch(
-      `/api/analyze?url=${encodeURIComponent(appUrl.value.trim())}&use_cache=true`
-    )
+    const response = await fetch(`/api/analyze?url=${encodeURIComponent(appUrl.value.trim())}&use_cache=true`)
     await consumeSSEStream(response)
   } catch (e) {
-    store.error = (e.message || '').includes('fetch')
-      ? '后端服务未启动，请先运行 python run.py'
-      : e.message
+    store.error = (e.message || '').includes('fetch') ? '后端服务未启动，请先运行 python run.py' : e.message
   } finally {
     store.isRunning = false
   }
@@ -576,16 +520,11 @@ async function startAnalysis() {
   if (!appUrl.value.trim() || store.isRunning) return
   store.reset()
   store.isRunning = true
-
   try {
-    const response = await fetch(
-      `/api/analyze?url=${encodeURIComponent(appUrl.value.trim())}`
-    )
+    const response = await fetch(`/api/analyze?url=${encodeURIComponent(appUrl.value.trim())}`)
     await consumeSSEStream(response)
   } catch (e) {
-    store.error = (e.message || '').includes('fetch')
-      ? '后端服务未启动，请先运行 python run.py'
-      : e.message
+    store.error = (e.message || '').includes('fetch') ? '后端服务未启动，请先运行 python run.py' : e.message
   } finally {
     store.isRunning = false
   }
@@ -599,7 +538,6 @@ async function consumeSSEStream(response) {
   while (true) {
     const { done, value } = await reader.read()
     if (done) break
-
     buffer += decoder.decode(value, { stream: true })
     const lines = buffer.split('\n')
     buffer = lines.pop() || ''
@@ -623,15 +561,15 @@ async function consumeSSEStream(response) {
 function handleSSEEvent(eventType, data) {
   switch (eventType) {
     case 'progress':
-      store.updateStage(data.stage, {
+      store.updateChain(data.chain, {
         status: data.status === 'completed' ? 'completed' : 'running',
         percent: data.percent,
         message: data.message,
       })
       break
-    case 'stage_result':
-      store.setStageResult(data.stage, data.data)
-      store.updateStage(data.stage, { status: 'completed', percent: 100 })
+    case 'chain_result':
+      store.setChainResult(data.chain, data.data)
+      store.updateChain(data.chain, { status: 'completed', percent: 100 })
       break
     case 'complete':
       store.finalSummary = data.summary
@@ -644,7 +582,7 @@ function handleSSEEvent(eventType, data) {
 </script>
 
 <style>
-/* ===== CSS Variables / Design Tokens ===== */
+/* ===== CSS Variables ===== */
 :root {
   --bg-deep: #0B1120;
   --bg-slate: #1A2332;
@@ -669,7 +607,6 @@ function handleSSEEvent(eventType, data) {
   --shadow-card: 0 1px 3px rgba(0,0,0,0.4);
 }
 
-/* ===== Reset & Base ===== */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
@@ -680,994 +617,251 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ===== App Layout ===== */
-.app {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
+.app { min-height: 100vh; display: flex; flex-direction: column; }
 
-/* ===== Header ===== */
-.header {
-  background: var(--bg-slate);
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 24px 0;
-}
-.header-inner {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.logo-icon {
-  font-size: 28px;
-  color: var(--accent-blue);
-}
-.logo h1 {
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--text-primary);
-  letter-spacing: -0.5px;
-}
-.subtitle {
-  color: var(--text-secondary);
-  font-size: 14px;
-  margin-top: 4px;
-  width: 100%;
-}
+/* Header */
+.header { background: var(--bg-slate); border-bottom: 1px solid var(--border-subtle); padding: 24px 0; }
+.header-inner { max-width: 1100px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon { font-size: 28px; color: var(--accent-blue); }
+.logo h1 { font-family: var(--font-display); font-size: 22px; font-weight: 600; color: var(--text-primary); letter-spacing: -0.5px; }
+.subtitle { color: var(--text-secondary); font-size: 14px; margin-top: 4px; width: 100%; }
+.header-status { display: flex; align-items: center; gap: 10px; }
+.status-badge { font-family: var(--font-display); font-size: 12px; padding: 4px 12px; border-radius: 12px; font-weight: 500; }
+.status-on { background: var(--accent-emerald-dim); color: var(--accent-emerald); }
+.status-off { background: var(--accent-amber-dim); color: var(--accent-amber); }
+.btn-config-toggle { background: var(--bg-slate-light); color: var(--text-secondary); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 4px 12px; font-family: var(--font-body); font-size: 12px; cursor: pointer; transition: all 0.2s; }
+.btn-config-toggle:hover { background: var(--border-subtle); color: var(--text-primary); }
 
-/* ===== Header Status ===== */
-.header-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.status-badge {
-  font-family: var(--font-display);
-  font-size: 12px;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-weight: 500;
-}
-.status-on {
-  background: var(--accent-emerald-dim);
-  color: var(--accent-emerald);
-}
-.status-off {
-  background: var(--accent-amber-dim);
-  color: var(--accent-amber);
-}
-.btn-config-toggle {
-  background: var(--bg-slate-light);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 4px 12px;
-  font-family: var(--font-body);
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.btn-config-toggle:hover {
-  background: var(--border-subtle);
-  color: var(--text-primary);
-}
+/* Config Banner */
+.config-banner { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+.config-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-radius: var(--radius-md); padding: 16px 24px; margin-top: 20px; flex-wrap: wrap; }
+.config-warning { background: linear-gradient(135deg, var(--accent-amber-dim), rgba(245, 158, 11, 0.08)); border: 1px solid rgba(245, 158, 11, 0.25); }
+.config-left { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 260px; }
+.config-icon { font-size: 22px; color: var(--accent-amber); margin-top: 2px; }
+.config-left strong { display: block; font-size: 14px; color: var(--accent-amber); margin-bottom: 2px; }
+.config-left p { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.config-right { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-offline-mode { background: var(--accent-emerald); color: #fff; border: none; border-radius: var(--radius-sm); padding: 8px 20px; font-family: var(--font-body); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+.btn-offline-mode:hover:not(:disabled) { background: #34D399; transform: translateY(-1px); }
+.btn-offline-mode:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* ===== Config Banner ===== */
-.config-banner {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 24px;
-}
-.config-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  border-radius: var(--radius-md);
-  padding: 16px 24px;
-  margin-top: 20px;
-  flex-wrap: wrap;
-}
-.config-warning {
-  background: linear-gradient(135deg, var(--accent-amber-dim), rgba(245, 158, 11, 0.08));
-  border: 1px solid rgba(245, 158, 11, 0.25);
-}
-.config-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  flex: 1;
-  min-width: 260px;
-}
-.config-icon {
-  font-size: 22px;
-  color: var(--accent-amber);
-  margin-top: 2px;
-}
-.config-left strong {
-  display: block;
-  font-size: 14px;
-  color: var(--accent-amber);
-  margin-bottom: 2px;
-}
-.config-left p {
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-.config-right {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.btn-offline-mode {
-  background: var(--accent-emerald);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 8px 20px;
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-.btn-offline-mode:hover:not(:disabled) {
-  background: #34D399;
-  transform: translateY(-1px);
-}
-.btn-offline-mode:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+/* Guide */
+.config-guide { background: var(--bg-slate); border: 1px solid var(--border-subtle); border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 20px 24px; margin-top: -1px; }
+.guide-header { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 16px; }
+.guide-steps { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.guide-step { display: flex; align-items: flex-start; gap: 12px; }
+.step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-blue-dim); color: var(--accent-blue); display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 12px; font-weight: 600; flex-shrink: 0; margin-top: 1px; }
+.guide-step strong { display: block; font-size: 13px; color: var(--text-primary); margin-bottom: 3px; }
+.guide-step code { font-family: var(--font-display); font-size: 12px; background: var(--bg-deep); padding: 2px 8px; border-radius: 3px; color: var(--accent-blue); }
+.guide-note { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+.guide-note code { font-family: var(--font-display); font-size: 11px; background: var(--bg-deep); padding: 1px 6px; border-radius: 3px; color: var(--text-secondary); }
+.guide-status { font-size: 12px; color: var(--accent-emerald); margin-left: 6px; }
+.guide-status-warn { color: var(--accent-amber); }
+.guide-providers { margin-bottom: 12px; }
+.guide-providers strong { font-size: 13px; color: var(--text-primary); }
+.provider-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.provider-tag { font-size: 11px; padding: 3px 10px; border-radius: 12px; background: var(--accent-blue-dim); color: var(--accent-blue); font-family: var(--font-display); }
 
-/* Guide Panel */
-.config-guide {
-  background: var(--bg-slate);
-  border: 1px solid var(--border-subtle);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  padding: 20px 24px;
-  margin-top: -1px;
-}
-.guide-header {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 16px;
-}
-.guide-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-.guide-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.step-num {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--accent-blue-dim);
-  color: var(--accent-blue);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-.guide-step strong {
-  display: block;
-  font-size: 13px;
-  color: var(--text-primary);
-  margin-bottom: 3px;
-}
-.guide-step code {
-  font-family: var(--font-display);
-  font-size: 12px;
-  background: var(--bg-deep);
-  padding: 2px 8px;
-  border-radius: 3px;
-  color: var(--accent-blue);
-}
-.guide-note {
-  font-size: 12px;
-  color: var(--text-muted);
-  line-height: 1.6;
-}
-.guide-note code {
-  font-family: var(--font-display);
-  font-size: 11px;
-  background: var(--bg-deep);
-  padding: 1px 6px;
-  border-radius: 3px;
-  color: var(--text-secondary);
-}
-.guide-status {
-  font-size: 12px;
-  color: var(--accent-emerald);
-  margin-left: 6px;
-}
-.guide-status-warn {
-  color: var(--accent-amber);
-}
-.guide-providers {
-  margin-bottom: 12px;
-}
-.guide-providers strong {
-  font-size: 13px;
-  color: var(--text-primary);
-}
-.provider-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.provider-tag {
-  font-size: 11px;
-  padding: 3px 10px;
-  border-radius: 12px;
-  background: var(--accent-blue-dim);
-  color: var(--accent-blue);
-  font-family: var(--font-display);
-}
+/* Main */
+.main { flex: 1; max-width: 1100px; margin: 0 auto; padding: 32px 24px; width: 100%; }
 
-/* ===== Main ===== */
-.main {
-  flex: 1;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 32px 24px;
-  width: 100%;
-}
+/* Input */
+.input-card { background: var(--bg-slate); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 24px; }
+.input-row { display: flex; gap: 12px; }
+.url-input-wrapper { flex: 1; display: flex; align-items: center; background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0 16px; transition: border-color 0.2s; }
+.url-input-wrapper:focus-within { border-color: var(--accent-blue); }
+.input-icon { font-size: 18px; margin-right: 10px; opacity: 0.5; }
+.url-input { flex: 1; background: none; border: none; color: var(--text-primary); font-family: var(--font-display); font-size: 14px; padding: 14px 0; outline: none; }
+.url-input::placeholder { color: var(--text-muted); }
+.btn-start { display: flex; align-items: center; gap: 8px; background: var(--accent-blue); color: var(--bg-deep); border: none; border-radius: var(--radius-md); padding: 0 28px; font-family: var(--font-body); font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+.btn-start:hover:not(:disabled) { background: #7DD3FC; transform: translateY(-1px); }
+.btn-start:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-start.running { background: var(--accent-blue-dim); }
+.input-hint { color: var(--text-muted); font-size: 12px; margin-top: 12px; }
 
-/* ===== Input Section ===== */
-.input-card {
-  background: var(--bg-slate);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-}
-.input-row {
-  display: flex;
-  gap: 12px;
-}
-.url-input-wrapper {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  background: var(--bg-deep);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 0 16px;
-  transition: border-color 0.2s;
-}
-.url-input-wrapper:focus-within {
-  border-color: var(--accent-blue);
-}
-.input-icon {
-  font-size: 18px;
-  margin-right: 10px;
-  opacity: 0.5;
-}
-.url-input {
-  flex: 1;
-  background: none;
-  border: none;
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: 14px;
-  padding: 14px 0;
-  outline: none;
-}
-.url-input::placeholder {
-  color: var(--text-muted);
-}
-.btn-start {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--accent-blue);
-  color: var(--bg-deep);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: 0 28px;
-  font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  white-space: nowrap;
-}
-.btn-start:hover:not(:disabled) {
-  background: #7DD3FC;
-  transform: translateY(-1px);
-}
-.btn-start:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.btn-start.running {
-  background: var(--accent-blue-dim);
-}
-.input-hint {
-  color: var(--text-muted);
-  font-size: 12px;
-  margin-top: 12px;
-}
-
-/* ===== Pipeline ===== */
-.pipeline-section {
-  margin-top: 32px;
-}
-.pipeline {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0;
-  padding: 32px 0;
-  overflow-x: auto;
-}
-.pipeline-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  min-width: 120px;
-}
-.node-connector {
-  position: absolute;
-  top: 24px;
-  right: 50%;
-  width: calc(100% + 8px);
-  height: 2px;
-  background: var(--border-subtle);
-  z-index: 0;
-}
-.pipeline-node.completed .node-connector {
-  background: var(--accent-emerald);
-}
-.pipeline-node.running .node-connector {
-  background: linear-gradient(90deg, var(--accent-emerald), var(--accent-blue));
-}
-.node-circle {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--bg-slate);
-  border: 2px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 1;
-  transition: all 0.3s;
-}
-.pipeline-node.running .node-circle {
-  border-color: var(--accent-blue);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
-}
-.pipeline-node.completed .node-circle {
-  border-color: var(--accent-emerald);
-  background: var(--accent-emerald-dim);
-}
-.node-icon {
-  font-size: 18px;
-  color: var(--text-muted);
-}
-.pipeline-node.completed .node-icon {
-  display: none;
-}
-.pipeline-node.completed .node-check {
-  display: block;
-  color: var(--accent-emerald);
-  font-size: 20px;
-  font-weight: 700;
-}
+/* Pipeline */
+.pipeline-section { margin-top: 32px; }
+.pipeline { display: flex; align-items: flex-start; justify-content: center; gap: 0; padding: 32px 0; overflow-x: auto; }
+.pipeline-node { display: flex; flex-direction: column; align-items: center; position: relative; min-width: 140px; }
+.node-connector { position: absolute; top: 24px; right: 50%; width: calc(100% + 8px); height: 2px; background: var(--border-subtle); z-index: 0; }
+.pipeline-node.completed .node-connector { background: var(--accent-emerald); }
+.pipeline-node.running .node-connector { background: linear-gradient(90deg, var(--accent-emerald), var(--accent-blue)); }
+.node-circle { width: 48px; height: 48px; border-radius: 50%; background: var(--bg-slate); border: 2px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; position: relative; z-index: 1; transition: all 0.3s; }
+.pipeline-node.running .node-circle { border-color: var(--accent-blue); box-shadow: 0 0 16px rgba(56, 189, 248, 0.3); }
+.pipeline-node.completed .node-circle { border-color: var(--accent-emerald); background: var(--accent-emerald-dim); }
+.node-icon { font-size: 18px; color: var(--text-muted); }
+.pipeline-node.completed .node-icon { display: none; }
+.pipeline-node.completed .node-check { display: block; color: var(--accent-emerald); font-size: 20px; font-weight: 700; }
 .node-check { display: none; }
-.node-spin {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-top-color: var(--accent-blue);
-  animation: spin 0.8s linear infinite;
-  position: absolute;
-}
+.node-spin { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--accent-blue); animation: spin 0.8s linear infinite; position: absolute; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.node-info {
-  margin-top: 12px;
-  text-align: center;
-}
-.node-name {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
+.node-info { margin-top: 12px; text-align: center; }
+.node-name { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .pipeline-node.running .node-name { color: var(--accent-blue); }
 .pipeline-node.completed .node-name { color: var(--accent-emerald); }
-.node-status-text {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-.node-progress {
-  margin-top: 8px;
-  width: 100%;
-}
-.progress-bar {
-  height: 3px;
-  background: var(--bg-slate-light);
-  border-radius: 2px;
-  overflow: hidden;
-}
-.progress-fill {
-  height: 100%;
-  background: var(--accent-blue);
-  border-radius: 2px;
-  transition: width 0.5s ease;
-}
+.node-status-text { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.node-progress { margin-top: 8px; width: 100%; }
+.progress-bar { height: 3px; background: var(--bg-slate-light); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent-blue); border-radius: 2px; transition: width 0.5s ease; }
 
-/* ===== Error ===== */
-.error-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  background: var(--accent-rose-dim);
-  border: 1px solid var(--accent-rose);
-  border-radius: var(--radius-md);
-  padding: 16px 20px;
-  margin-top: 24px;
-}
+/* Error */
+.error-card { display: flex; align-items: flex-start; gap: 12px; background: var(--accent-rose-dim); border: 1px solid var(--accent-rose); border-radius: var(--radius-md); padding: 16px 20px; margin-top: 24px; }
 .error-icon { font-size: 20px; }
 .error-card strong { color: var(--accent-rose); }
 .error-card p { color: var(--text-secondary); font-size: 13px; margin-top: 4px; }
 
-/* ===== Results ===== */
-.results-section {
-  margin-top: 32px;
-}
-.tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 0;
-  overflow-x: auto;
-}
-.tab-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 500;
-  padding: 10px 16px;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: all 0.2s;
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+/* Results */
+.results-section { margin-top: 32px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border-subtle); overflow-x: auto; }
+.tab-btn { background: none; border: none; color: var(--text-muted); font-family: var(--font-body); font-size: 13px; font-weight: 500; padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .tab-btn:hover { color: var(--text-secondary); }
-.tab-btn.active {
-  color: var(--accent-blue);
-  border-bottom-color: var(--accent-blue);
-}
-.tab-badge {
-  background: var(--accent-blue-dim);
-  color: var(--accent-blue);
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  font-family: var(--font-display);
-}
-.tab-content {
-  background: var(--bg-slate);
-  border: 1px solid var(--border-subtle);
-  border-top: none;
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  padding: 24px;
-  min-height: 300px;
-}
+.tab-btn.active { color: var(--accent-blue); border-bottom-color: var(--accent-blue); }
+.tab-badge { background: var(--accent-blue-dim); color: var(--accent-blue); font-size: 11px; padding: 1px 6px; border-radius: 10px; font-family: var(--font-display); }
+.tab-content { background: var(--bg-slate); border: 1px solid var(--border-subtle); border-top: none; border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 24px; min-height: 300px; }
 
-/* ===== Data View ===== */
-.data-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-.data-header h3 {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-}
-.data-count {
-  font-family: var(--font-display);
-  font-size: 13px;
-  color: var(--accent-blue);
-  background: var(--accent-blue-dim);
-  padding: 2px 10px;
-  border-radius: 12px;
-}
-.data-meta {
-  display: flex;
-  gap: 24px;
-  margin-bottom: 20px;
-}
-.meta-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.meta-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.meta-value {
-  font-family: var(--font-display);
-  font-size: 14px;
-  color: var(--text-primary);
-}
+/* Data View */
+.data-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.data-header h3 { font-family: var(--font-display); font-size: 16px; font-weight: 600; }
+.data-count { font-family: var(--font-display); font-size: 13px; color: var(--accent-blue); background: var(--accent-blue-dim); padding: 2px 10px; border-radius: 12px; }
+.data-meta { display: flex; gap: 24px; margin-bottom: 20px; }
+.meta-item { display: flex; flex-direction: column; gap: 2px; }
+.meta-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.meta-value { font-family: var(--font-display); font-size: 14px; color: var(--text-primary); }
 
-/* ===== Table ===== */
-.table-wrapper {
-  overflow-x: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-th {
-  text-align: left;
-  padding: 10px 12px;
-  color: var(--text-muted);
-  font-weight: 500;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-}
+/* Health Card */
+.health-card { background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px; }
+.health-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.health-status { font-family: var(--font-display); font-size: 12px; padding: 2px 10px; border-radius: 10px; }
+.health-status.good { background: var(--accent-emerald-dim); color: var(--accent-emerald); }
+.health-status.warning { background: var(--accent-amber-dim); color: var(--accent-amber); }
+.health-status.poor { background: var(--accent-rose-dim); color: var(--accent-rose); }
+.health-stats { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px; }
+.health-issues { margin-top: 8px; }
+.health-issue { font-size: 12px; color: var(--accent-amber); padding: 4px 0; }
+
+/* Table */
+.table-wrapper { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 12px; color: var(--text-muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border-subtle); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); }
 tr:hover td { background: rgba(56, 189, 248, 0.03); }
 .td-title { font-weight: 500; color: var(--text-primary); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-date { font-family: var(--font-display); font-size: 12px; white-space: nowrap; }
 .td-content { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ===== Badges ===== */
-.rating-badge {
-  font-family: var(--font-display);
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-weight: 600;
-}
+/* Badges */
+.rating-badge { font-family: var(--font-display); font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
 .rating-badge.r5, .rating-badge.r4 { background: var(--accent-emerald-dim); color: var(--accent-emerald); }
 .rating-badge.r3 { background: var(--accent-amber-dim); color: var(--accent-amber); }
 .rating-badge.r2, .rating-badge.r1 { background: var(--accent-rose-dim); color: var(--accent-rose); }
-.lang-badge {
-  font-family: var(--font-display);
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--bg-slate-light);
-  color: var(--text-muted);
-}
-.sentiment-badge {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-weight: 500;
-}
+.sentiment-badge { font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 500; }
 .sentiment-badge.positive { background: var(--accent-emerald-dim); color: var(--accent-emerald); }
 .sentiment-badge.neutral { background: var(--accent-amber-dim); color: var(--accent-amber); }
 .sentiment-badge.negative { background: var(--accent-rose-dim); color: var(--accent-rose); }
-.issue-tag {
-  display: inline-block;
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--accent-blue-dim);
-  color: var(--accent-blue);
-  margin-right: 4px;
-  margin-bottom: 2px;
-}
-.urgency-badge {
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-weight: 600;
-}
+.issue-tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--accent-blue-dim); color: var(--accent-blue); margin-right: 4px; margin-bottom: 2px; }
+.urgency-badge { font-size: 11px; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
 .urgency-badge.critical { background: var(--accent-rose-dim); color: var(--accent-rose); }
 .urgency-badge.high { background: rgba(244, 63, 94, 0.2); color: #FB7185; }
 .urgency-badge.medium { background: var(--accent-amber-dim); color: var(--accent-amber); }
 .urgency-badge.low { background: var(--bg-slate-light); color: var(--text-muted); }
 
-/* ===== Summary Grid ===== */
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
-}
-.summary-card {
-  background: var(--bg-deep);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  text-align: center;
-}
-.summary-value {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  color: var(--accent-blue);
-}
-.summary-label {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 4px;
-}
+/* Summary Grid */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.summary-card { background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; text-align: center; }
+.summary-value { display: block; font-family: var(--font-display); font-size: 28px; font-weight: 600; color: var(--accent-blue); }
+.summary-label { display: block; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
-/* ===== Problems ===== */
-.problems-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.problem-card {
-  background: var(--bg-deep);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 20px;
-}
-.problem-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.problem-header h4 {
-  font-size: 15px;
-  font-weight: 600;
-}
-.problem-desc {
-  color: var(--text-secondary);
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-.problem-stats {
-  display: flex;
-  gap: 16px;
-  font-family: var(--font-display);
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 12px;
-}
-.severity-badge {
-  font-family: var(--font-display);
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 4px;
-  font-weight: 600;
-}
+/* Problems */
+.problems-list { display: flex; flex-direction: column; gap: 16px; }
+.problem-card { background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; }
+.problem-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.problem-header h4 { font-size: 15px; font-weight: 600; }
+.problem-desc { color: var(--text-secondary); font-size: 13px; margin-bottom: 12px; }
+.problem-stats { display: flex; gap: 16px; font-family: var(--font-display); font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+.severity-badge { font-family: var(--font-display); font-size: 12px; padding: 3px 10px; border-radius: 4px; font-weight: 600; }
 .severity-badge.high { background: var(--accent-rose-dim); color: var(--accent-rose); }
 .severity-badge.medium { background: var(--accent-amber-dim); color: var(--accent-amber); }
 .severity-badge.low { background: var(--accent-blue-dim); color: var(--accent-blue); }
 
-/* ===== Source Reviews ===== */
-.source-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  display: block;
-  margin-bottom: 6px;
-}
-.source-item {
-  font-size: 12px;
-  color: var(--text-secondary);
-  padding: 6px 10px;
-  background: var(--bg-slate);
-  border-radius: 4px;
-  margin-bottom: 4px;
-  border-left: 2px solid var(--accent-blue-dim);
-}
-.source-rating {
-  color: var(--accent-amber);
-  font-weight: 600;
-}
+/* Source Reviews */
+.source-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px; }
+.source-item { font-size: 12px; color: var(--text-secondary); padding: 6px 10px; background: var(--bg-slate); border-radius: 4px; margin-bottom: 4px; border-left: 2px solid var(--accent-blue-dim); }
+.source-rating { color: var(--accent-amber); font-weight: 600; }
 
-/* ===== PRD ===== */
-.prd-overview {
-  color: var(--text-secondary);
-  font-size: 14px;
-  margin-bottom: 24px;
-  line-height: 1.7;
-}
-.version-plan {
-  margin-bottom: 24px;
-}
-.version-plan h4, .req-list h4 {
-  font-family: var(--font-display);
-  font-size: 14px;
-  margin-bottom: 12px;
-  color: var(--text-primary);
-}
-.version-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: var(--bg-deep);
-  border-radius: var(--radius-sm);
-  margin-bottom: 8px;
-}
-.version-tag {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-blue);
-  background: var(--accent-blue-dim);
-  padding: 2px 10px;
-  border-radius: 4px;
-}
-.version-reqs {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
-}
-.req-tag {
-  font-family: var(--font-display);
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--bg-slate-light);
-  color: var(--text-muted);
-}
-.req-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.req-card {
-  background: var(--bg-deep);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 20px;
-}
-.req-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.req-id {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-blue);
-}
-.priority-badge {
-  font-family: var(--font-display);
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 3px;
-  font-weight: 600;
-}
+/* PRD */
+.prd-overview { color: var(--text-secondary); font-size: 14px; margin-bottom: 24px; line-height: 1.7; }
+.version-plan { margin-bottom: 24px; }
+.version-plan h4, .req-list h4 { font-family: var(--font-display); font-size: 14px; margin-bottom: 12px; color: var(--text-primary); }
+.version-card { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--bg-deep); border-radius: var(--radius-sm); margin-bottom: 8px; }
+.version-tag { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--accent-blue); background: var(--accent-blue-dim); padding: 2px 10px; border-radius: 4px; }
+.version-reqs { display: flex; gap: 4px; margin-left: auto; }
+.req-tag { font-family: var(--font-display); font-size: 11px; padding: 1px 6px; border-radius: 3px; background: var(--bg-slate-light); color: var(--text-muted); }
+.req-list { display: flex; flex-direction: column; gap: 16px; }
+.req-card { background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; }
+.req-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.req-id { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--accent-blue); }
+.priority-badge { font-family: var(--font-display); font-size: 11px; padding: 2px 8px; border-radius: 3px; font-weight: 600; }
 .priority-badge.P0 { background: var(--accent-rose-dim); color: var(--accent-rose); }
 .priority-badge.P1 { background: var(--accent-amber-dim); color: var(--accent-amber); }
 .priority-badge.P2 { background: var(--accent-blue-dim); color: var(--accent-blue); }
 .priority-badge.P3 { background: var(--bg-slate-light); color: var(--text-muted); }
-.category-badge {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 3px;
-  background: var(--bg-slate-light);
-  color: var(--text-muted);
-}
-.req-card h5 {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-.req-card p {
-  color: var(--text-secondary);
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-.req-source, .req-acceptance {
-  margin-top: 12px;
-}
-.req-acceptance ul {
-  list-style: disc;
-  padding-left: 20px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.req-acceptance li {
-  margin-bottom: 2px;
-}
+.category-badge { font-size: 11px; padding: 2px 8px; border-radius: 3px; background: var(--bg-slate-light); color: var(--text-muted); }
+.req-card h5 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.req-card p { color: var(--text-secondary); font-size: 13px; margin-bottom: 12px; }
+.req-source { margin-top: 12px; }
 
-/* ===== Test Cases ===== */
-.tc-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.tc-card {
-  background: var(--bg-deep);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 20px;
-}
-.tc-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.tc-id {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-emerald);
-}
-.tc-card h5 {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-.tc-detail {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.tc-section {
-  margin-bottom: 10px;
-}
-.tc-section strong {
-  color: var(--text-primary);
-  display: block;
-  margin-bottom: 4px;
-}
-.tc-section ol {
-  padding-left: 20px;
-}
-.tc-section li {
-  margin-bottom: 2px;
-}
-.tc-source {
-  margin-top: 12px;
-}
+/* Test Cases */
+.tc-list { display: flex; flex-direction: column; gap: 16px; }
+.tc-card { background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 20px; }
+.tc-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tc-id { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--accent-emerald); }
+.tc-card h5 { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+.tc-detail { color: var(--text-secondary); font-size: 13px; }
+.tc-section { margin-bottom: 10px; }
+.tc-section strong { color: var(--text-primary); display: block; margin-bottom: 4px; }
 
-/* ===== Stage Detail ===== */
-.stage-detail-card {
-  display: flex;
-  flex-direction: column;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
+/* Validation Checks */
+.checks-list { display: flex; flex-direction: column; gap: 12px; }
+.check-card { background: var(--bg-deep); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px; }
+.check-card.passed { border-left: 3px solid var(--accent-emerald); }
+.check-card.failed { border-left: 3px solid var(--accent-rose); }
+.check-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.check-icon { font-weight: 700; font-size: 14px; }
+.check-card.passed .check-icon { color: var(--accent-emerald); }
+.check-card.failed .check-icon { color: var(--accent-rose); }
+.check-detail { display: flex; gap: 16px; font-family: var(--font-display); font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+.check-desc { font-size: 12px; color: var(--text-secondary); }
+
+/* Stage Detail */
+.stage-detail-card { display: flex; flex-direction: column; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
 .stage-detail-card:last-child { border-bottom: none; }
-.stage-detail-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.stage-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border-subtle);
-}
+.stage-detail-header { display: flex; align-items: center; gap: 10px; }
+.stage-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-subtle); }
 .stage-dot.running { background: var(--accent-blue); box-shadow: 0 0 6px var(--accent-blue); }
 .stage-dot.completed { background: var(--accent-emerald); }
-.stage-status-badge {
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 10px;
-  margin-left: auto;
-}
+.stage-status-badge { font-size: 11px; padding: 1px 8px; border-radius: 10px; margin-left: auto; }
 .stage-status-badge.pending { background: var(--bg-slate-light); color: var(--text-muted); }
 .stage-status-badge.running { background: var(--accent-blue-dim); color: var(--accent-blue); }
 .stage-status-badge.completed { background: var(--accent-emerald-dim); color: var(--accent-emerald); }
-.stage-message {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 6px;
-  margin-left: 18px;
-}
+.stage-message { font-size: 12px; color: var(--text-muted); margin-top: 6px; margin-left: 18px; }
 
-/* ===== Final Summary ===== */
-.summary-section {
-  margin-top: 32px;
-}
-.final-card {
-  background: linear-gradient(135deg, var(--accent-emerald-dim), var(--accent-blue-dim));
-  border: 1px solid var(--accent-emerald);
-  border-radius: var(--radius-lg);
-  padding: 32px;
-  text-align: center;
-}
-.final-card h3 {
-  font-family: var(--font-display);
-  font-size: 20px;
-  color: var(--accent-emerald);
-  margin-bottom: 24px;
-}
-.final-stats {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-}
-.final-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.final-value {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-.final-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-top: 4px;
-}
+/* Final Summary */
+.summary-section { margin-top: 32px; }
+.final-card { background: linear-gradient(135deg, var(--accent-emerald-dim), var(--accent-blue-dim)); border: 1px solid var(--accent-emerald); border-radius: var(--radius-lg); padding: 32px; text-align: center; }
+.final-card h3 { font-family: var(--font-display); font-size: 20px; color: var(--accent-emerald); margin-bottom: 24px; }
+.final-stats { display: flex; justify-content: center; gap: 40px; }
+.final-stat { display: flex; flex-direction: column; align-items: center; }
+.final-value { font-family: var(--font-display); font-size: 32px; font-weight: 700; color: var(--text-primary); }
+.final-label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
 
-/* ===== Footer ===== */
-.footer {
-  text-align: center;
-  padding: 24px;
-  color: var(--text-muted);
-  font-size: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
+/* Footer */
+.footer { text-align: center; padding: 24px; color: var(--text-muted); font-size: 12px; border-top: 1px solid var(--border-subtle); }
 
-/* ===== Spinner ===== */
-.spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid transparent;
-  border-top-color: var(--bg-deep);
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-  display: inline-block;
-}
+/* Spinner */
+.spinner { width: 18px; height: 18px; border: 2px solid transparent; border-top-color: var(--bg-deep); border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; }
 
-/* ===== Responsive ===== */
+/* Responsive */
 @media (max-width: 768px) {
   .pipeline { flex-wrap: wrap; gap: 16px; }
   .node-connector { display: none; }
